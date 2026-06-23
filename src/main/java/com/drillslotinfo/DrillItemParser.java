@@ -1,13 +1,16 @@
 package com.drillslotinfo;
 
 import com.drillslotinfo.config.DrillConfig;
+import com.drillslotinfo.config.ScaleDatabase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.Unit;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.ItemLore;
 
 import java.util.*;
 import java.util.regex.Matcher;
@@ -63,6 +66,12 @@ public class DrillItemParser {
     private static final Pattern RUBIES_SUFFIX_PAT = Pattern.compile("(?i)([0-9,.]+[kKmMbBtTqQ]?)\\s+rubies?\\b");
     private static final Pattern GEMS_LABEL_PAT    = Pattern.compile("(?i)gems\\s*:\\s*([0-9,.]+[kKmMbBtTqQ]?)");
     private static final Pattern GEMS_SUFFIX_PAT   = Pattern.compile("(?i)([0-9,.]+[kKmMbBtTqQ]?)\\s+gems\\b");
+    private static final Pattern CLOUDCOINS_LABEL_PAT  = Pattern.compile("(?i)cloud\\s*coins?\\s*:\\s*([0-9,.]+[kKmMbBtTqQ]?)");
+    private static final Pattern CLOUDCOINS_SUFFIX_PAT = Pattern.compile("(?i)([0-9,.]+[kKmMbBtTqQ]?)\\s+cloud\\s*coins?\\b");
+
+    // ── Scale Level (RainyDay) ────────────────────────────────────────────────
+    private static final Pattern SCALE_LEVEL_PAT     = Pattern.compile("(?i)\\bLevel\\s*:\\s*\\+(\\d+)");
+    private static final Pattern SCALE_ATTRIBUTE_PAT = Pattern.compile("(?i)\\bAttribute\\s*:\\s*(\\w+)");
 
     // ── Equipment stat header ("When on Head:", "When Worn:", etc.) ───────────
     private static final Pattern EQUIPMENT_HEADER_PAT = Pattern.compile("(?i)^When\\b.+:");
@@ -86,12 +95,33 @@ public class DrillItemParser {
             new WeakHashMap<>();
     private static final Set<ItemStack> MISS_CACHE =
             Collections.newSetFromMap(new WeakHashMap<>());
+    private static long missCacheExpiry    = 0;
+    // ── Hotbar cache: strong-reference array populated during screen render ─────
+    public static final ParsedDrillData[] hotbarSlotCache = new ParsedDrillData[9];
+
+    // Clear MISS_CACHE for hotbar items so the slot loop can parse them fresh.
+    // Called before the slot loop runs, while a screen is open.
+    public static void clearHotbarMissCache(net.minecraft.world.entity.player.Player player) {
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (!stack.isEmpty()) {
+                MISS_CACHE.remove(stack);
+                CACHE.remove(stack);
+            }
+        }
+    }
 
     public static ParsedDrillData getData(ItemStack stack) {
         if (stack.isEmpty() || !DrillConfig.enabled) return null;
 
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return null;
+
+        long now = System.currentTimeMillis();
+        if (now > missCacheExpiry) {
+            MISS_CACHE.clear();
+            missCacheExpiry = now + 3000L;
+        }
 
         if (MISS_CACHE.contains(stack)) return null;
         ParsedDrillData cached = CACHE.get(stack);
@@ -105,6 +135,17 @@ public class DrillItemParser {
 
         String name = COLOR_CODE.matcher(tooltip.get(0).getString()).replaceAll("").trim();
         boolean isBundleItem = name.toLowerCase().contains("bundle");
+
+        // Scale item detection (RainyDay)
+        String  nameLc       = name.toLowerCase();
+        boolean isScaleItem  = nameLc.contains("scale");
+        boolean isWhiteScl   = isScaleItem && nameLc.contains("white")
+                               && !nameLc.contains("rainbow") && !nameLc.contains("black");
+        boolean isRegScl     = isScaleItem && !isWhiteScl
+                               && !nameLc.contains("rainbow") && !nameLc.contains("black");
+        boolean isSpecialItem = nameLc.matches(".*\\bspecial\\b.*");
+        String  scaleAttr    = null;  // White Scale: attribute type from tooltip
+        int     scaleLvRaw   = -1;    // regular scale: parsed level digit
 
         if (DrillSlotInfo.LOGGER.isDebugEnabled() && loggedNames.add(name))
             DrillSlotInfo.LOGGER.debug("[InfoInSlot] saw item '{}'", name);
@@ -131,6 +172,16 @@ public class DrillItemParser {
         int    rubiesColorVal        = 0xFFFFFF;
         String gemsAmountStr         = null;
         int    gemsColorVal          = 0xFFFFFF;
+        String cloudCoinsAmountStr   = null;
+        int    cloudCoinsColorVal    = 0xFFFFFF;
+        // Pre-check item name for CC amount (e.g. item named "500 Cloud Coins")
+        {
+            Matcher sm = CLOUDCOINS_SUFFIX_PAT.matcher(name);
+            if (sm.find()) {
+                cloudCoinsAmountStr = formatCompact(parseCompact(sm.group(1)));
+                cloudCoinsColorVal  = 0x55FFFF;
+            }
+        }
         // Chance: labeled wins over bare; both tracked simultaneously
         String chanceStr             = null;   // labeled match
         int    chanceColorVal        = 0xFFFFFF;
@@ -243,6 +294,25 @@ public class DrillItemParser {
                     if (lm.find()) { gemsAmountStr = formatCompact(parseCompact(lm.group(1))); gemsColorVal = extractBestColor(lineText, rawWithCodes, raw, lm.start(1)); }
                     else if (sm.find()) { gemsAmountStr = formatCompact(parseCompact(sm.group(1))); gemsColorVal = extractBestColor(lineText, rawWithCodes, raw, sm.start(1)); }
                 }
+                if (cloudCoinsAmountStr == null) {
+                    Matcher lm = CLOUDCOINS_LABEL_PAT.matcher(raw);
+                    Matcher sm = CLOUDCOINS_SUFFIX_PAT.matcher(raw);
+                    if (lm.find()) { cloudCoinsAmountStr = formatCompact(parseCompact(lm.group(1))); cloudCoinsColorVal = extractBestColor(lineText, rawWithCodes, raw, lm.start(1)); }
+                    else if (sm.find()) { cloudCoinsAmountStr = formatCompact(parseCompact(sm.group(1))); cloudCoinsColorVal = extractBestColor(lineText, rawWithCodes, raw, sm.start(1)); }
+                }
+            }
+
+            // ── Scale Level (RainyDay) ─────────────────────────────────────────
+            if (isWhiteScl && scaleAttr == null) {
+                Matcher am = SCALE_ATTRIBUTE_PAT.matcher(raw);
+                if (am.find()) scaleAttr = am.group(1).toLowerCase().trim();
+            }
+            if (isRegScl && scaleLvRaw < 0) {
+                Matcher lm = SCALE_LEVEL_PAT.matcher(raw);
+                if (lm.find()) {
+                    try { scaleLvRaw = Integer.parseInt(lm.group(1)); }
+                    catch (NumberFormatException ignored) {}
+                }
             }
 
             // ── Delivered count ───────────────────────────────────────────────
@@ -304,6 +374,14 @@ public class DrillItemParser {
                 }
             }
 
+            // ── Special item tag (lore scan) ──────────────────────────────────
+            if (!isSpecialItem) {
+                String rawLc = raw.toLowerCase();
+                if (rawLc.contains("special variant") || rawLc.trim().equals("special")
+                        || rawLc.contains("[special]"))
+                    isSpecialItem = true;
+            }
+
             // ── Order finished ────────────────────────────────────────────────
             if (!orderFinishedFlag) {
                 String lower = raw.toLowerCase();
@@ -334,6 +412,25 @@ public class DrillItemParser {
             }
         }
 
+        // Resolve scale level display
+        String  scaleLevelStr    = null;
+        boolean scaleIsMaxLevel  = false;
+        String  scaleTypeForData = null;
+        if (isWhiteScl && scaleAttr != null) {
+            int maxLv = DrillConfig.resolveMaxLevel(scaleAttr);
+            if (maxLv > 0) {
+                scaleLevelStr   = "+" + (maxLv * 2);
+                scaleIsMaxLevel = true;
+                scaleTypeForData = scaleAttr;
+            }
+        } else if (isRegScl && scaleLvRaw > 0) {
+            String scaleType = extractScaleType(nameLc);
+            int maxLv = DrillConfig.resolveMaxLevel(scaleType);
+            scaleLevelStr   = "+" + scaleLvRaw;
+            scaleIsMaxLevel = (maxLv > 0 && scaleLvRaw >= maxLv);
+            scaleTypeForData = scaleType;
+        }
+
         // Suppress chance for bundles (fill %) and equipment items (stat modifiers like +400%)
         boolean suppressChance  = isBundleItem || hasEquipmentStatHeader;
         String finalChanceStr   = suppressChance ? null : (chanceStr != null ? chanceStr : chanceBareStr);
@@ -344,7 +441,8 @@ public class DrillItemParser {
                 || buyPriceStr != null || sellPriceStr != null
                 || shardsAmountStr != null || coinsAmountStr != null
                 || rubiesAmountStr != null || gemsAmountStr != null
-                || finalChanceStr != null) {
+                || cloudCoinsAmountStr != null || scaleLevelStr != null
+                || finalChanceStr != null || isSpecialItem) {
             int d = timerResult != null ? timerResult.days    : -1;
             int h = timerResult != null ? timerResult.hours   : -1;
             int m = timerResult != null ? timerResult.minutes : -1;
@@ -357,15 +455,18 @@ public class DrillItemParser {
                     coinsAmountStr, coinsColorVal,
                     rubiesAmountStr, rubiesColorVal,
                     gemsAmountStr, gemsColorVal,
+                    cloudCoinsAmountStr, cloudCoinsColorVal,
+                    scaleLevelStr, scaleIsMaxLevel, scaleTypeForData, isSpecialItem,
                     finalChanceStr, finalChanceColor);
             if (DrillSlotInfo.LOGGER.isDebugEnabled() && loggedTimers.add(name + "\0" + result.timer))
                 DrillSlotInfo.LOGGER.debug(
                     "[InfoInSlot] timer='{}' auction='{}' order='{}' delivered='{}' key='{}' keyCost='{}' " +
-                    "buy='{}' sell='{}' shards='{}' coins='{}' rubies='{}' gems='{}' chance='{}' on '{}'",
+                    "buy='{}' sell='{}' shards='{}' coins='{}' rubies='{}' gems='{}' cloudCoins='{}' chance='{}' on '{}'",
                     result.timer, result.auctionPrice, result.orderPrice, result.delivered,
                     result.keyCount, result.keyCost, result.buyPrice, result.sellPrice,
                     result.shardsAmount, result.coinsAmount, result.rubiesAmount, result.gemsAmount,
-                    result.chanceFormatted, name);
+                    result.cloudCoinsAmount, result.chanceFormatted, name);
+            MISS_CACHE.remove(stack);
             CACHE.put(stack, result);
             return result;
         }
@@ -408,7 +509,16 @@ public class DrillItemParser {
     }
 
     private static String compactNum(double v) {
-        String s = String.format("%.2f", v);
+        int intPart   = (int) v;
+        int intDigits = (intPart == 0) ? 1 : (int) Math.log10(intPart) + 1;
+        int decimals  = Math.max(0, Math.min(2, 4 - intDigits));
+        if (decimals == 0) return String.valueOf(intPart);
+        // Truncate (not round) to `decimals` decimal places via string slicing
+        String s      = String.format("%.4f", v);
+        int    dotIdx = s.indexOf('.');
+        int    keep   = dotIdx + 1 + decimals;
+        if (keep > s.length()) keep = s.length();
+        s = s.substring(0, keep);
         if (s.contains(".")) s = s.replaceAll("0+$", "").replaceAll("\\.$", "");
         return s;
     }
@@ -523,6 +633,15 @@ public class DrillItemParser {
             case 'c' -> 0xFF5555; case 'd' -> 0xFF55FF; case 'e' -> 0xFFFF55;
             default  -> 0xFFFFFF;
         };
+    }
+
+    // ── Scale Level helpers ───────────────────────────────────────────────────
+
+    private static String extractScaleType(String nameLowerCase) {
+        for (String type : ScaleDatabase.getAllTypeNames()) {
+            if (nameLowerCase.contains(type)) return type;
+        }
+        return null;
     }
 
     // ── Timer extraction ──────────────────────────────────────────────────────

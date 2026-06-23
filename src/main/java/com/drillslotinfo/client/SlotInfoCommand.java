@@ -1,13 +1,20 @@
 package com.drillslotinfo.client;
 
+import com.drillslotinfo.DrillItemParser;
+import com.drillslotinfo.ParsedDrillData;
 import com.drillslotinfo.config.DrillConfig;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
@@ -91,6 +98,18 @@ public class SlotInfoCommand {
                         .then(literal("on") .executes(ctx -> { DrillConfig.showInHotbar = true;  return ok(ctx.getSource(), "Display in Hotbar → On");  }))
                         .then(literal("off").executes(ctx -> { DrillConfig.showInHotbar = false; return ok(ctx.getSource(), "Display in Hotbar → Off"); })))
 
+                    .then(literal("togglecloudcoins")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.showCloudCoins = true;  return ok(ctx.getSource(), "Toggle CloudCoins → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.showCloudCoins = false; return ok(ctx.getSource(), "Toggle CloudCoins → Off"); })))
+
+                    .then(literal("togglescalelevel")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.showScaleLevel = true;  return ok(ctx.getSource(), "Toggle Scale Level → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.showScaleLevel = false; return ok(ctx.getSource(), "Toggle Scale Level → Off"); })))
+
+                    .then(literal("togglespecialdisplay")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.showSpecialDisplay = true;  return ok(ctx.getSource(), "Toggle Special Display → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.showSpecialDisplay = false; return ok(ctx.getSource(), "Toggle Special Display → Off"); })))
+
                     .then(literal("showordercount")
                         .then(literal("on") .executes(ctx -> { DrillConfig.showDelivered = true;  return ok(ctx.getSource(), "Show Order Count → On");  }))
                         .then(literal("off").executes(ctx -> { DrillConfig.showDelivered = false; return ok(ctx.getSource(), "Show Order Count → Off"); })))
@@ -117,7 +136,23 @@ public class SlotInfoCommand {
                         .then(literal("xsmall").executes(ctx -> { DrillConfig.setAllSizes(DrillConfig.PriceSize.XSMALL); return ok(ctx.getSource(), "Universal Size → XSmall"); }))
                         .then(literal("small") .executes(ctx -> { DrillConfig.setAllSizes(DrillConfig.PriceSize.SMALL);  return ok(ctx.getSource(), "Universal Size → Small");  }))
                         .then(literal("medium").executes(ctx -> { DrillConfig.setAllSizes(DrillConfig.PriceSize.MEDIUM); return ok(ctx.getSource(), "Universal Size → Medium"); }))
-                        .then(literal("large") .executes(ctx -> { DrillConfig.setAllSizes(DrillConfig.PriceSize.LARGE);  return ok(ctx.getSource(), "Universal Size → Large");  }))))
+                        .then(literal("large") .executes(ctx -> { DrillConfig.setAllSizes(DrillConfig.PriceSize.LARGE);  return ok(ctx.getSource(), "Universal Size → Large");  })))
+
+                    .then(literal("universaloutline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.setAllOutlines(DrillConfig.OutlineLevel.OFF);    return ok(ctx.getSource(), "Universal Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.setAllOutlines(DrillConfig.OutlineLevel.THIN);   return ok(ctx.getSource(), "Universal Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.setAllOutlines(DrillConfig.OutlineLevel.NORMAL); return ok(ctx.getSource(), "Universal Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.setAllOutlines(DrillConfig.OutlineLevel.THICK);  return ok(ctx.getSource(), "Universal Outline → Thick");  })))
+
+                    .then(literal("universaloutlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> {
+                                Integer val = parseColor(ctx.getSource(), getString(ctx, "color"));
+                                if (val == null) return 0;
+                                DrillConfig.setAllOutlineColors(val);
+                                return ok(ctx.getSource(), "Universal Outline Color → " + getString(ctx, "color"));
+                            }))))
 
                 // ── /infoinslot timer ─────────────────────────────────────────
                 .then(literal("timer")
@@ -171,7 +206,18 @@ public class SlotInfoCommand {
                             .suggests((ctx, b) -> { for (String t : new String[]{"2day","day","hour","minute"}) b.suggest(t); return b.buildFuture(); })
                             .then(argument("color", StringArgumentType.word())
                                 .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
-                                .executes(ctx -> setTimerColor(ctx.getSource(), getString(ctx, "tier"), getString(ctx, "color")))))))
+                                .executes(ctx -> setTimerColor(ctx.getSource(), getString(ctx, "tier"), getString(ctx, "color"))))))
+
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.timerOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Timer Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.timerOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Timer Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.timerOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Timer Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.timerOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Timer Outline → Thick");  })))
+
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.timerOutlineColor = v; return ok(ctx.getSource(), "Timer Outline Color → " + getString(ctx,"color")); }))))
 
                 // ── /infoinslot ahorderprice ─────────────────────────────────
                 .then(literal("ahorderprice")
@@ -213,7 +259,18 @@ public class SlotInfoCommand {
 
                     .then(literal("bold")
                         .then(literal("on") .executes(ctx -> { DrillConfig.orderPriceBold = true;  return ok(ctx.getSource(), "Order Price Bold → On");  }))
-                        .then(literal("off").executes(ctx -> { DrillConfig.orderPriceBold = false; return ok(ctx.getSource(), "Order Price Bold → Off"); }))))
+                        .then(literal("off").executes(ctx -> { DrillConfig.orderPriceBold = false; return ok(ctx.getSource(), "Order Price Bold → Off"); })))
+
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.orderPriceOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Order Price Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.orderPriceOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Order Price Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.orderPriceOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Order Price Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.orderPriceOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Order Price Outline → Thick");  })))
+
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.orderPriceOutlineColor = v; return ok(ctx.getSource(), "Order Price Outline Color → " + getString(ctx,"color")); }))))
 
                 // ── /infoinslot ordercount ────────────────────────────────────
                 .then(literal("ordercount")
@@ -255,7 +312,18 @@ public class SlotInfoCommand {
 
                     .then(literal("bold")
                         .then(literal("on") .executes(ctx -> { DrillConfig.deliveredBold = true;  return ok(ctx.getSource(), "Order Count Bold → On");  }))
-                        .then(literal("off").executes(ctx -> { DrillConfig.deliveredBold = false; return ok(ctx.getSource(), "Order Count Bold → Off"); }))))
+                        .then(literal("off").executes(ctx -> { DrillConfig.deliveredBold = false; return ok(ctx.getSource(), "Order Count Bold → Off"); })))
+
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.deliveredOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Order Count Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.deliveredOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Order Count Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.deliveredOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Order Count Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.deliveredOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Order Count Outline → Thick");  })))
+
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.deliveredOutlineColor = v; return ok(ctx.getSource(), "Order Count Outline Color → " + getString(ctx,"color")); }))))
 
                 // ── /infoinslot buysell ───────────────────────────────────────
                 .then(literal("buysell")
@@ -291,7 +359,16 @@ public class SlotInfoCommand {
                         .then(literal("color")
                             .then(argument("color", StringArgumentType.word())
                                 .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
-                                .executes(ctx -> setDisplayColor(ctx.getSource(), getString(ctx, "color"), "buy")))))
+                                .executes(ctx -> setDisplayColor(ctx.getSource(), getString(ctx, "color"), "buy"))))
+                        .then(literal("outline")
+                            .then(literal("off")   .executes(ctx -> { DrillConfig.buyOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Buy Outline → Off");    }))
+                            .then(literal("thin")  .executes(ctx -> { DrillConfig.buyOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Buy Outline → Thin");   }))
+                            .then(literal("normal").executes(ctx -> { DrillConfig.buyOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Buy Outline → Normal"); }))
+                            .then(literal("thick") .executes(ctx -> { DrillConfig.buyOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Buy Outline → Thick");  })))
+                        .then(literal("outlinecolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.buyOutlineColor = v; return ok(ctx.getSource(), "Buy Outline Color → " + getString(ctx,"color")); }))))
 
                     .then(literal("sellprice")
                         .then(literal("show")
@@ -323,7 +400,16 @@ public class SlotInfoCommand {
                         .then(literal("color")
                             .then(argument("color", StringArgumentType.word())
                                 .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
-                                .executes(ctx -> setDisplayColor(ctx.getSource(), getString(ctx, "color"), "sell"))))))
+                                .executes(ctx -> setDisplayColor(ctx.getSource(), getString(ctx, "color"), "sell"))))
+                        .then(literal("outline")
+                            .then(literal("off")   .executes(ctx -> { DrillConfig.sellOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Sell Outline → Off");    }))
+                            .then(literal("thin")  .executes(ctx -> { DrillConfig.sellOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Sell Outline → Thin");   }))
+                            .then(literal("normal").executes(ctx -> { DrillConfig.sellOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Sell Outline → Normal"); }))
+                            .then(literal("thick") .executes(ctx -> { DrillConfig.sellOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Sell Outline → Thick");  })))
+                        .then(literal("outlinecolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.sellOutlineColor = v; return ok(ctx.getSource(), "Sell Outline Color → " + getString(ctx,"color")); })))))
 
                 // ── /infoinslot shards ────────────────────────────────────────
                 .then(literal("shards")
@@ -369,7 +455,16 @@ public class SlotInfoCommand {
                     .then(literal("backgroundcolor")
                         .then(argument("color", StringArgumentType.word())
                             .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
-                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.shardsBgColor = v; return ok(ctx.getSource(), "Shards BG Color → " + getString(ctx,"color")); }))))
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.shardsBgColor = v; return ok(ctx.getSource(), "Shards BG Color → " + getString(ctx,"color")); })))
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.shardsOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Shards Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.shardsOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Shards Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.shardsOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Shards Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.shardsOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Shards Outline → Thick");  })))
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.shardsOutlineColor = v; return ok(ctx.getSource(), "Shards Outline Color → " + getString(ctx,"color")); }))))
 
                 // ── /infoinslot coins ─────────────────────────────────────────
                 .then(literal("coins")
@@ -415,7 +510,16 @@ public class SlotInfoCommand {
                     .then(literal("backgroundcolor")
                         .then(argument("color", StringArgumentType.word())
                             .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
-                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.coinsBgColor = v; return ok(ctx.getSource(), "Coins BG Color → " + getString(ctx,"color")); }))))
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.coinsBgColor = v; return ok(ctx.getSource(), "Coins BG Color → " + getString(ctx,"color")); })))
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.coinsOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Coins Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.coinsOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Coins Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.coinsOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Coins Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.coinsOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Coins Outline → Thick");  })))
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.coinsOutlineColor = v; return ok(ctx.getSource(), "Coins Outline Color → " + getString(ctx,"color")); }))))
 
                 // ── /infoinslot rubies ────────────────────────────────────────
                 .then(literal("rubies")
@@ -461,7 +565,16 @@ public class SlotInfoCommand {
                     .then(literal("backgroundcolor")
                         .then(argument("color", StringArgumentType.word())
                             .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
-                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.rubiesBgColor = v; return ok(ctx.getSource(), "Rubies BG Color → " + getString(ctx,"color")); }))))
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.rubiesBgColor = v; return ok(ctx.getSource(), "Rubies BG Color → " + getString(ctx,"color")); })))
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.rubiesOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Rubies Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.rubiesOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Rubies Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.rubiesOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Rubies Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.rubiesOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Rubies Outline → Thick");  })))
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.rubiesOutlineColor = v; return ok(ctx.getSource(), "Rubies Outline Color → " + getString(ctx,"color")); }))))
 
                 // ── /infoinslot gems ──────────────────────────────────────────
                 .then(literal("gems")
@@ -507,7 +620,132 @@ public class SlotInfoCommand {
                     .then(literal("backgroundcolor")
                         .then(argument("color", StringArgumentType.word())
                             .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
-                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.gemsBgColor = v; return ok(ctx.getSource(), "Gems BG Color → " + getString(ctx,"color")); }))))
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.gemsBgColor = v; return ok(ctx.getSource(), "Gems BG Color → " + getString(ctx,"color")); })))
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.gemsOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Gems Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.gemsOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Gems Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.gemsOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Gems Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.gemsOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Gems Outline → Thick");  })))
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.gemsOutlineColor = v; return ok(ctx.getSource(), "Gems Outline Color → " + getString(ctx,"color")); }))))
+
+                // ── /infoinslot cloudcoins ───────────────────────────────────
+                .then(literal("cloudcoins")
+                    .executes(ctx -> showCloudCoinsStatus(ctx.getSource()))
+                    .then(literal("show")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.showCloudCoins = true;  return ok(ctx.getSource(), "CloudCoins → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.showCloudCoins = false; return ok(ctx.getSource(), "CloudCoins → Off"); })))
+                    .then(literal("positionheight")
+                        .then(literal("top")   .executes(ctx -> { DrillConfig.cloudCoinsPosition = DrillConfig.TimerPosition.TOP;    return ok(ctx.getSource(), "CloudCoins Height → Top");    }))
+                        .then(literal("middle").executes(ctx -> { DrillConfig.cloudCoinsPosition = DrillConfig.TimerPosition.MIDDLE; return ok(ctx.getSource(), "CloudCoins Height → Middle"); }))
+                        .then(literal("bottom").executes(ctx -> { DrillConfig.cloudCoinsPosition = DrillConfig.TimerPosition.BOTTOM; return ok(ctx.getSource(), "CloudCoins Height → Bottom"); })))
+                    .then(literal("position")
+                        .then(literal("top")   .executes(ctx -> { DrillConfig.cloudCoinsPosition = DrillConfig.TimerPosition.TOP;    return ok(ctx.getSource(), "CloudCoins Height → Top");    }))
+                        .then(literal("middle").executes(ctx -> { DrillConfig.cloudCoinsPosition = DrillConfig.TimerPosition.MIDDLE; return ok(ctx.getSource(), "CloudCoins Height → Middle"); }))
+                        .then(literal("bottom").executes(ctx -> { DrillConfig.cloudCoinsPosition = DrillConfig.TimerPosition.BOTTOM; return ok(ctx.getSource(), "CloudCoins Height → Bottom"); })))
+                    .then(literal("positionwidth")
+                        .then(literal("left")  .executes(ctx -> { DrillConfig.cloudCoinsHorizPosition = DrillConfig.HorizPosition.LEFT;   return ok(ctx.getSource(), "CloudCoins Width → Left");   }))
+                        .then(literal("middle").executes(ctx -> { DrillConfig.cloudCoinsHorizPosition = DrillConfig.HorizPosition.MIDDLE; return ok(ctx.getSource(), "CloudCoins Width → Middle"); }))
+                        .then(literal("right") .executes(ctx -> { DrillConfig.cloudCoinsHorizPosition = DrillConfig.HorizPosition.RIGHT;  return ok(ctx.getSource(), "CloudCoins Width → Right");  })))
+                    .then(literal("size")
+                        .then(literal("xsmall").executes(ctx -> { DrillConfig.cloudCoinsSize = DrillConfig.PriceSize.XSMALL; return ok(ctx.getSource(), "CloudCoins Size → XSmall"); }))
+                        .then(literal("small") .executes(ctx -> { DrillConfig.cloudCoinsSize = DrillConfig.PriceSize.SMALL;  return ok(ctx.getSource(), "CloudCoins Size → Small");  }))
+                        .then(literal("medium").executes(ctx -> { DrillConfig.cloudCoinsSize = DrillConfig.PriceSize.MEDIUM; return ok(ctx.getSource(), "CloudCoins Size → Medium"); }))
+                        .then(literal("large") .executes(ctx -> { DrillConfig.cloudCoinsSize = DrillConfig.PriceSize.LARGE;  return ok(ctx.getSource(), "CloudCoins Size → Large");  })))
+                    .then(literal("symbol")
+                        .then(literal("left") .executes(ctx -> { DrillConfig.cloudCoinsSymbolSide = DrillConfig.SymbolSide.LEFT;  return ok(ctx.getSource(), "CloudCoins Symbol → Left");  }))
+                        .then(literal("right").executes(ctx -> { DrillConfig.cloudCoinsSymbolSide = DrillConfig.SymbolSide.RIGHT; return ok(ctx.getSource(), "CloudCoins Symbol → Right"); }))
+                        .then(literal("off")  .executes(ctx -> { DrillConfig.cloudCoinsSymbolSide = DrillConfig.SymbolSide.OFF;   return ok(ctx.getSource(), "CloudCoins Symbol → Off");   })))
+                    .then(literal("color")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.cloudCoinsDigitColor = v; return ok(ctx.getSource(), "CloudCoins Color → " + getString(ctx,"color")); })))
+                    .then(literal("symbolcolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.cloudCoinsSymbolColor = v; return ok(ctx.getSource(), "CloudCoins Symbol Color → " + getString(ctx,"color")); })))
+                    .then(literal("bold")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.cloudCoinsBold = true;  return ok(ctx.getSource(), "CloudCoins Bold → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.cloudCoinsBold = false; return ok(ctx.getSource(), "CloudCoins Bold → Off"); })))
+                    .then(literal("background")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.showCloudCoinsBackground = true;  return ok(ctx.getSource(), "CloudCoins BG → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.showCloudCoinsBackground = false; return ok(ctx.getSource(), "CloudCoins BG → Off"); })))
+                    .then(literal("backgroundcolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.cloudCoinsBgColor = v; return ok(ctx.getSource(), "CloudCoins BG Color → " + getString(ctx,"color")); })))
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.cloudCoinsOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "CloudCoins Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.cloudCoinsOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "CloudCoins Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.cloudCoinsOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "CloudCoins Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.cloudCoinsOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "CloudCoins Outline → Thick");  })))
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.cloudCoinsOutlineColor = v; return ok(ctx.getSource(), "CloudCoins Outline Color → " + getString(ctx,"color")); }))))
+
+                // ── /infoinslot scalelevel ────────────────────────────────────
+                .then(literal("scalelevel")
+                    .executes(ctx -> showScaleLevelStatus(ctx.getSource()))
+                    .then(literal("show")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.showScaleLevel = true;  return ok(ctx.getSource(), "Scale Level → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.showScaleLevel = false; return ok(ctx.getSource(), "Scale Level → Off"); })))
+                    .then(literal("showplus")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.scaleLevelShowPlus = true;  return ok(ctx.getSource(), "Scale + Sign → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.scaleLevelShowPlus = false; return ok(ctx.getSource(), "Scale + Sign → Off"); })))
+                    .then(literal("positionheight")
+                        .then(literal("top")   .executes(ctx -> { DrillConfig.scaleLevelPosition = DrillConfig.TimerPosition.TOP;    return ok(ctx.getSource(), "Scale Level Height → Top");    }))
+                        .then(literal("middle").executes(ctx -> { DrillConfig.scaleLevelPosition = DrillConfig.TimerPosition.MIDDLE; return ok(ctx.getSource(), "Scale Level Height → Middle"); }))
+                        .then(literal("bottom").executes(ctx -> { DrillConfig.scaleLevelPosition = DrillConfig.TimerPosition.BOTTOM; return ok(ctx.getSource(), "Scale Level Height → Bottom"); })))
+                    .then(literal("position")
+                        .then(literal("top")   .executes(ctx -> { DrillConfig.scaleLevelPosition = DrillConfig.TimerPosition.TOP;    return ok(ctx.getSource(), "Scale Level Height → Top");    }))
+                        .then(literal("middle").executes(ctx -> { DrillConfig.scaleLevelPosition = DrillConfig.TimerPosition.MIDDLE; return ok(ctx.getSource(), "Scale Level Height → Middle"); }))
+                        .then(literal("bottom").executes(ctx -> { DrillConfig.scaleLevelPosition = DrillConfig.TimerPosition.BOTTOM; return ok(ctx.getSource(), "Scale Level Height → Bottom"); })))
+                    .then(literal("positionwidth")
+                        .then(literal("left")  .executes(ctx -> { DrillConfig.scaleLevelHorizPosition = DrillConfig.HorizPosition.LEFT;   return ok(ctx.getSource(), "Scale Level Width → Left");   }))
+                        .then(literal("middle").executes(ctx -> { DrillConfig.scaleLevelHorizPosition = DrillConfig.HorizPosition.MIDDLE; return ok(ctx.getSource(), "Scale Level Width → Middle"); }))
+                        .then(literal("right") .executes(ctx -> { DrillConfig.scaleLevelHorizPosition = DrillConfig.HorizPosition.RIGHT;  return ok(ctx.getSource(), "Scale Level Width → Right");  })))
+                    .then(literal("size")
+                        .then(literal("xsmall").executes(ctx -> { DrillConfig.scaleLevelSize = DrillConfig.PriceSize.XSMALL; return ok(ctx.getSource(), "Scale Level Size → XSmall"); }))
+                        .then(literal("small") .executes(ctx -> { DrillConfig.scaleLevelSize = DrillConfig.PriceSize.SMALL;  return ok(ctx.getSource(), "Scale Level Size → Small");  }))
+                        .then(literal("medium").executes(ctx -> { DrillConfig.scaleLevelSize = DrillConfig.PriceSize.MEDIUM; return ok(ctx.getSource(), "Scale Level Size → Medium"); }))
+                        .then(literal("large") .executes(ctx -> { DrillConfig.scaleLevelSize = DrillConfig.PriceSize.LARGE;  return ok(ctx.getSource(), "Scale Level Size → Large");  })))
+                    .then(literal("color")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.scaleLevelColor = v; return ok(ctx.getSource(), "Scale Level Color → " + getString(ctx,"color")); })))
+                    .then(literal("maxlevelcolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.scaleMaxLevelColor = v; return ok(ctx.getSource(), "Scale Max Level Color → " + getString(ctx,"color")); })))
+                    .then(literal("bold")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.scaleLevelBold = true;  return ok(ctx.getSource(), "Scale Level Bold → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.scaleLevelBold = false; return ok(ctx.getSource(), "Scale Level Bold → Off"); })))
+                    .then(literal("background")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.showScaleLevelBackground = true;  return ok(ctx.getSource(), "Scale Level BG → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.showScaleLevelBackground = false; return ok(ctx.getSource(), "Scale Level BG → Off"); })))
+                    .then(literal("backgroundcolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.scaleLevelBgColor = v; return ok(ctx.getSource(), "Scale Level BG Color → " + getString(ctx,"color")); })))
+                    .then(literal("pluscolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.scaleLevelPlusColor = v; return ok(ctx.getSource(), "Scale + Color → " + getString(ctx,"color")); })))
+                    .then(literal("showtypeabbrev")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.showScaleTypeAbbrev = true;  return ok(ctx.getSource(), "Scale Type Abbrev → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.showScaleTypeAbbrev = false; return ok(ctx.getSource(), "Scale Type Abbrev → Off"); })))
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.scaleLevelOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Scale Level Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.scaleLevelOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Scale Level Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.scaleLevelOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Scale Level Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.scaleLevelOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Scale Level Outline → Thick");  })))
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.scaleLevelOutlineColor = v; return ok(ctx.getSource(), "Scale Level Outline Color → " + getString(ctx,"color")); }))))
 
                 // ── /infoinslot keys ──────────────────────────────────────────
                 .then(literal("keys")
@@ -549,6 +787,15 @@ public class SlotInfoCommand {
                         .then(argument("color", StringArgumentType.word())
                             .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
                             .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.keyBgColor = v; return ok(ctx.getSource(), "Key BG Color → " + getString(ctx,"color")); })))
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.keyOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Key Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.keyOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Key Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.keyOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Key Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.keyOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Key Outline → Thick");  })))
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.keyOutlineColor = v; return ok(ctx.getSource(), "Key Outline Color → " + getString(ctx,"color")); })))
 
                     // ── Key Cost sub-commands ─────────────────────────────────
                     .then(literal("keycost")
@@ -590,7 +837,16 @@ public class SlotInfoCommand {
                         .then(literal("backgroundcolor")
                             .then(argument("color", StringArgumentType.word())
                                 .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
-                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.keyCostBgColor = v; return ok(ctx.getSource(), "Key Cost BG Color → " + getString(ctx,"color")); })))))
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.keyCostBgColor = v; return ok(ctx.getSource(), "Key Cost BG Color → " + getString(ctx,"color")); })))
+                        .then(literal("outline")
+                            .then(literal("off")   .executes(ctx -> { DrillConfig.keyCostOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Key Cost Outline → Off");    }))
+                            .then(literal("thin")  .executes(ctx -> { DrillConfig.keyCostOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Key Cost Outline → Thin");   }))
+                            .then(literal("normal").executes(ctx -> { DrillConfig.keyCostOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Key Cost Outline → Normal"); }))
+                            .then(literal("thick") .executes(ctx -> { DrillConfig.keyCostOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Key Cost Outline → Thick");  })))
+                        .then(literal("outlinecolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.keyCostOutlineColor = v; return ok(ctx.getSource(), "Key Cost Outline Color → " + getString(ctx,"color")); })))))
 
                 // ── /infoinslot chance ────────────────────────────────────────
                 .then(literal("chance")
@@ -660,7 +916,233 @@ public class SlotInfoCommand {
                     .then(literal("slashcolor")
                         .then(argument("color", StringArgumentType.word())
                             .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
-                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.chanceSlashColor = v; return ok(ctx.getSource(), "Slash Color → " + getString(ctx,"color")); }))))
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.chanceSlashColor = v; return ok(ctx.getSource(), "Slash Color → " + getString(ctx,"color")); })))
+
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.chanceOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Chance Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.chanceOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Chance Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.chanceOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Chance Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.chanceOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Chance Outline → Thick");  })))
+
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.chanceOutlineColor = v; return ok(ctx.getSource(), "Chance Outline Color → " + getString(ctx,"color")); }))))
+
+                // ── /infoinslot specialdisplay ─────────────────────────────────
+                .then(literal("specialdisplay")
+                    .executes(ctx -> showSpecialDisplayStatus(ctx.getSource()))
+
+                    .then(literal("show")
+                        .then(literal("off")    .executes(ctx -> { DrillConfig.specialDisplayMode = DrillConfig.SpecialDisplayMode.OFF;     return ok(ctx.getSource(), "Special Display → Off");     }))
+                        .then(literal("letters").executes(ctx -> { DrillConfig.specialDisplayMode = DrillConfig.SpecialDisplayMode.LETTERS; return ok(ctx.getSource(), "Special Display → Letters"); }))
+                        .then(literal("word")   .executes(ctx -> { DrillConfig.specialDisplayMode = DrillConfig.SpecialDisplayMode.WORD;    return ok(ctx.getSource(), "Special Display → Word");    })))
+
+                    .then(literal("positionheight")
+                        .then(literal("top")   .executes(ctx -> { DrillConfig.specialPosition = DrillConfig.TimerPosition.TOP;    return ok(ctx.getSource(), "Special Height → Top");    }))
+                        .then(literal("middle").executes(ctx -> { DrillConfig.specialPosition = DrillConfig.TimerPosition.MIDDLE; return ok(ctx.getSource(), "Special Height → Middle"); }))
+                        .then(literal("bottom").executes(ctx -> { DrillConfig.specialPosition = DrillConfig.TimerPosition.BOTTOM; return ok(ctx.getSource(), "Special Height → Bottom"); })))
+
+                    .then(literal("positionwidth")
+                        .then(literal("left")  .executes(ctx -> { DrillConfig.specialHorizPosition = DrillConfig.HorizPosition.LEFT;   return ok(ctx.getSource(), "Special Width → Left");   }))
+                        .then(literal("middle").executes(ctx -> { DrillConfig.specialHorizPosition = DrillConfig.HorizPosition.MIDDLE; return ok(ctx.getSource(), "Special Width → Middle"); }))
+                        .then(literal("right") .executes(ctx -> { DrillConfig.specialHorizPosition = DrillConfig.HorizPosition.RIGHT;  return ok(ctx.getSource(), "Special Width → Right");  })))
+
+                    .then(literal("size")
+                        .then(literal("xsmall").executes(ctx -> { DrillConfig.specialSize = DrillConfig.PriceSize.XSMALL; return ok(ctx.getSource(), "Special Size → XSmall"); }))
+                        .then(literal("small") .executes(ctx -> { DrillConfig.specialSize = DrillConfig.PriceSize.SMALL;  return ok(ctx.getSource(), "Special Size → Small");  }))
+                        .then(literal("medium").executes(ctx -> { DrillConfig.specialSize = DrillConfig.PriceSize.MEDIUM; return ok(ctx.getSource(), "Special Size → Medium"); }))
+                        .then(literal("large") .executes(ctx -> { DrillConfig.specialSize = DrillConfig.PriceSize.LARGE;  return ok(ctx.getSource(), "Special Size → Large");  })))
+
+                    .then(literal("color")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.specialColor = v; return ok(ctx.getSource(), "Special Color → " + getString(ctx,"color")); })))
+
+                    .then(literal("bold")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.specialBold = true;  return ok(ctx.getSource(), "Special Bold → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.specialBold = false; return ok(ctx.getSource(), "Special Bold → Off"); })))
+
+                    .then(literal("background")
+                        .then(literal("on") .executes(ctx -> { DrillConfig.showSpecialBackground = true;  return ok(ctx.getSource(), "Special BG → On");  }))
+                        .then(literal("off").executes(ctx -> { DrillConfig.showSpecialBackground = false; return ok(ctx.getSource(), "Special BG → Off"); })))
+
+                    .then(literal("backgroundcolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.specialBgColor = v; return ok(ctx.getSource(), "Special BG Color → " + getString(ctx,"color")); })))
+
+                    .then(literal("outline")
+                        .then(literal("off")   .executes(ctx -> { DrillConfig.specialOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Special Outline → Off");    }))
+                        .then(literal("thin")  .executes(ctx -> { DrillConfig.specialOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Special Outline → Thin");   }))
+                        .then(literal("normal").executes(ctx -> { DrillConfig.specialOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Special Outline → Normal"); }))
+                        .then(literal("thick") .executes(ctx -> { DrillConfig.specialOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Special Outline → Thick");  })))
+
+                    .then(literal("outlinecolor")
+                        .then(argument("color", StringArgumentType.word())
+                            .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                            .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.specialOutlineColor = v; return ok(ctx.getSource(), "Special Outline Color → " + getString(ctx,"color")); }))))
+
+                // ── /infoinslot rainyday ──────────────────────────────────────
+                .then(literal("rainyday")
+                    .executes(ctx -> showRainyDayStatus(ctx.getSource()))
+
+                    // rainyday cloudcoins
+                    .then(literal("cloudcoins")
+                        .executes(ctx -> showCloudCoinsStatus(ctx.getSource()))
+                        .then(literal("show")
+                            .then(literal("on") .executes(ctx -> { DrillConfig.showCloudCoins = true;  return ok(ctx.getSource(), "CloudCoins → On");  }))
+                            .then(literal("off").executes(ctx -> { DrillConfig.showCloudCoins = false; return ok(ctx.getSource(), "CloudCoins → Off"); })))
+                        .then(literal("positionheight")
+                            .then(literal("top")   .executes(ctx -> { DrillConfig.cloudCoinsPosition = DrillConfig.TimerPosition.TOP;    return ok(ctx.getSource(), "CloudCoins Height → Top");    }))
+                            .then(literal("middle").executes(ctx -> { DrillConfig.cloudCoinsPosition = DrillConfig.TimerPosition.MIDDLE; return ok(ctx.getSource(), "CloudCoins Height → Middle"); }))
+                            .then(literal("bottom").executes(ctx -> { DrillConfig.cloudCoinsPosition = DrillConfig.TimerPosition.BOTTOM; return ok(ctx.getSource(), "CloudCoins Height → Bottom"); })))
+                        .then(literal("positionwidth")
+                            .then(literal("left")  .executes(ctx -> { DrillConfig.cloudCoinsHorizPosition = DrillConfig.HorizPosition.LEFT;   return ok(ctx.getSource(), "CloudCoins Width → Left");   }))
+                            .then(literal("middle").executes(ctx -> { DrillConfig.cloudCoinsHorizPosition = DrillConfig.HorizPosition.MIDDLE; return ok(ctx.getSource(), "CloudCoins Width → Middle"); }))
+                            .then(literal("right") .executes(ctx -> { DrillConfig.cloudCoinsHorizPosition = DrillConfig.HorizPosition.RIGHT;  return ok(ctx.getSource(), "CloudCoins Width → Right");  })))
+                        .then(literal("size")
+                            .then(literal("xsmall").executes(ctx -> { DrillConfig.cloudCoinsSize = DrillConfig.PriceSize.XSMALL; return ok(ctx.getSource(), "CloudCoins Size → XSmall"); }))
+                            .then(literal("small") .executes(ctx -> { DrillConfig.cloudCoinsSize = DrillConfig.PriceSize.SMALL;  return ok(ctx.getSource(), "CloudCoins Size → Small");  }))
+                            .then(literal("medium").executes(ctx -> { DrillConfig.cloudCoinsSize = DrillConfig.PriceSize.MEDIUM; return ok(ctx.getSource(), "CloudCoins Size → Medium"); }))
+                            .then(literal("large") .executes(ctx -> { DrillConfig.cloudCoinsSize = DrillConfig.PriceSize.LARGE;  return ok(ctx.getSource(), "CloudCoins Size → Large");  })))
+                        .then(literal("symbol")
+                            .then(literal("left") .executes(ctx -> { DrillConfig.cloudCoinsSymbolSide = DrillConfig.SymbolSide.LEFT;  return ok(ctx.getSource(), "CloudCoins Symbol → Left");  }))
+                            .then(literal("right").executes(ctx -> { DrillConfig.cloudCoinsSymbolSide = DrillConfig.SymbolSide.RIGHT; return ok(ctx.getSource(), "CloudCoins Symbol → Right"); }))
+                            .then(literal("off")  .executes(ctx -> { DrillConfig.cloudCoinsSymbolSide = DrillConfig.SymbolSide.OFF;   return ok(ctx.getSource(), "CloudCoins Symbol → Off");   })))
+                        .then(literal("color")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.cloudCoinsDigitColor = v; return ok(ctx.getSource(), "CloudCoins Color → " + getString(ctx,"color")); })))
+                        .then(literal("symbolcolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.cloudCoinsSymbolColor = v; return ok(ctx.getSource(), "CloudCoins Symbol Color → " + getString(ctx,"color")); })))
+                        .then(literal("bold")
+                            .then(literal("on") .executes(ctx -> { DrillConfig.cloudCoinsBold = true;  return ok(ctx.getSource(), "CloudCoins Bold → On");  }))
+                            .then(literal("off").executes(ctx -> { DrillConfig.cloudCoinsBold = false; return ok(ctx.getSource(), "CloudCoins Bold → Off"); })))
+                        .then(literal("background")
+                            .then(literal("on") .executes(ctx -> { DrillConfig.showCloudCoinsBackground = true;  return ok(ctx.getSource(), "CloudCoins BG → On");  }))
+                            .then(literal("off").executes(ctx -> { DrillConfig.showCloudCoinsBackground = false; return ok(ctx.getSource(), "CloudCoins BG → Off"); })))
+                        .then(literal("backgroundcolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.cloudCoinsBgColor = v; return ok(ctx.getSource(), "CloudCoins BG Color → " + getString(ctx,"color")); })))
+                        .then(literal("outline")
+                            .then(literal("off")   .executes(ctx -> { DrillConfig.cloudCoinsOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "CloudCoins Outline → Off");    }))
+                            .then(literal("thin")  .executes(ctx -> { DrillConfig.cloudCoinsOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "CloudCoins Outline → Thin");   }))
+                            .then(literal("normal").executes(ctx -> { DrillConfig.cloudCoinsOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "CloudCoins Outline → Normal"); }))
+                            .then(literal("thick") .executes(ctx -> { DrillConfig.cloudCoinsOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "CloudCoins Outline → Thick");  })))
+                        .then(literal("outlinecolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.cloudCoinsOutlineColor = v; return ok(ctx.getSource(), "CloudCoins Outline Color → " + getString(ctx,"color")); }))))
+
+                    // rainyday scalelevel
+                    .then(literal("scalelevel")
+                        .executes(ctx -> showScaleLevelStatus(ctx.getSource()))
+                        .then(literal("show")
+                            .then(literal("on") .executes(ctx -> { DrillConfig.showScaleLevel = true;  return ok(ctx.getSource(), "Scale Level → On");  }))
+                            .then(literal("off").executes(ctx -> { DrillConfig.showScaleLevel = false; return ok(ctx.getSource(), "Scale Level → Off"); })))
+                        .then(literal("showplus")
+                            .then(literal("on") .executes(ctx -> { DrillConfig.scaleLevelShowPlus = true;  return ok(ctx.getSource(), "Scale + Sign → On");  }))
+                            .then(literal("off").executes(ctx -> { DrillConfig.scaleLevelShowPlus = false; return ok(ctx.getSource(), "Scale + Sign → Off"); })))
+                        .then(literal("positionheight")
+                            .then(literal("top")   .executes(ctx -> { DrillConfig.scaleLevelPosition = DrillConfig.TimerPosition.TOP;    return ok(ctx.getSource(), "Scale Level Height → Top");    }))
+                            .then(literal("middle").executes(ctx -> { DrillConfig.scaleLevelPosition = DrillConfig.TimerPosition.MIDDLE; return ok(ctx.getSource(), "Scale Level Height → Middle"); }))
+                            .then(literal("bottom").executes(ctx -> { DrillConfig.scaleLevelPosition = DrillConfig.TimerPosition.BOTTOM; return ok(ctx.getSource(), "Scale Level Height → Bottom"); })))
+                        .then(literal("positionwidth")
+                            .then(literal("left")  .executes(ctx -> { DrillConfig.scaleLevelHorizPosition = DrillConfig.HorizPosition.LEFT;   return ok(ctx.getSource(), "Scale Level Width → Left");   }))
+                            .then(literal("middle").executes(ctx -> { DrillConfig.scaleLevelHorizPosition = DrillConfig.HorizPosition.MIDDLE; return ok(ctx.getSource(), "Scale Level Width → Middle"); }))
+                            .then(literal("right") .executes(ctx -> { DrillConfig.scaleLevelHorizPosition = DrillConfig.HorizPosition.RIGHT;  return ok(ctx.getSource(), "Scale Level Width → Right");  })))
+                        .then(literal("size")
+                            .then(literal("xsmall").executes(ctx -> { DrillConfig.scaleLevelSize = DrillConfig.PriceSize.XSMALL; return ok(ctx.getSource(), "Scale Level Size → XSmall"); }))
+                            .then(literal("small") .executes(ctx -> { DrillConfig.scaleLevelSize = DrillConfig.PriceSize.SMALL;  return ok(ctx.getSource(), "Scale Level Size → Small");  }))
+                            .then(literal("medium").executes(ctx -> { DrillConfig.scaleLevelSize = DrillConfig.PriceSize.MEDIUM; return ok(ctx.getSource(), "Scale Level Size → Medium"); }))
+                            .then(literal("large") .executes(ctx -> { DrillConfig.scaleLevelSize = DrillConfig.PriceSize.LARGE;  return ok(ctx.getSource(), "Scale Level Size → Large");  })))
+                        .then(literal("color")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.scaleLevelColor = v; return ok(ctx.getSource(), "Scale Level Color → " + getString(ctx,"color")); })))
+                        .then(literal("maxlevelcolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.scaleMaxLevelColor = v; return ok(ctx.getSource(), "Scale Max Level Color → " + getString(ctx,"color")); })))
+                        .then(literal("pluscolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.scaleLevelPlusColor = v; return ok(ctx.getSource(), "Scale + Color → " + getString(ctx,"color")); })))
+                        .then(literal("showtypeabbrev")
+                            .then(literal("on") .executes(ctx -> { DrillConfig.showScaleTypeAbbrev = true;  return ok(ctx.getSource(), "Scale Type Abbrev → On");  }))
+                            .then(literal("off").executes(ctx -> { DrillConfig.showScaleTypeAbbrev = false; return ok(ctx.getSource(), "Scale Type Abbrev → Off"); })))
+                        .then(literal("bold")
+                            .then(literal("on") .executes(ctx -> { DrillConfig.scaleLevelBold = true;  return ok(ctx.getSource(), "Scale Level Bold → On");  }))
+                            .then(literal("off").executes(ctx -> { DrillConfig.scaleLevelBold = false; return ok(ctx.getSource(), "Scale Level Bold → Off"); })))
+                        .then(literal("background")
+                            .then(literal("on") .executes(ctx -> { DrillConfig.showScaleLevelBackground = true;  return ok(ctx.getSource(), "Scale Level BG → On");  }))
+                            .then(literal("off").executes(ctx -> { DrillConfig.showScaleLevelBackground = false; return ok(ctx.getSource(), "Scale Level BG → Off"); })))
+                        .then(literal("backgroundcolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.scaleLevelBgColor = v; return ok(ctx.getSource(), "Scale Level BG Color → " + getString(ctx,"color")); })))
+                        .then(literal("outline")
+                            .then(literal("off")   .executes(ctx -> { DrillConfig.scaleLevelOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Scale Level Outline → Off");    }))
+                            .then(literal("thin")  .executes(ctx -> { DrillConfig.scaleLevelOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Scale Level Outline → Thin");   }))
+                            .then(literal("normal").executes(ctx -> { DrillConfig.scaleLevelOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Scale Level Outline → Normal"); }))
+                            .then(literal("thick") .executes(ctx -> { DrillConfig.scaleLevelOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Scale Level Outline → Thick");  })))
+                        .then(literal("outlinecolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.scaleLevelOutlineColor = v; return ok(ctx.getSource(), "Scale Level Outline Color → " + getString(ctx,"color")); }))))
+
+                    // rainyday special
+                    .then(literal("special")
+                        .executes(ctx -> showSpecialDisplayStatus(ctx.getSource()))
+                        .then(literal("show")
+                            .then(literal("off")    .executes(ctx -> { DrillConfig.specialDisplayMode = DrillConfig.SpecialDisplayMode.OFF;     return ok(ctx.getSource(), "Special Display → Off");     }))
+                            .then(literal("letters").executes(ctx -> { DrillConfig.specialDisplayMode = DrillConfig.SpecialDisplayMode.LETTERS; return ok(ctx.getSource(), "Special Display → Letters"); }))
+                            .then(literal("word")   .executes(ctx -> { DrillConfig.specialDisplayMode = DrillConfig.SpecialDisplayMode.WORD;    return ok(ctx.getSource(), "Special Display → Word");    })))
+                        .then(literal("size")
+                            .then(literal("xsmall").executes(ctx -> { DrillConfig.specialSize = DrillConfig.PriceSize.XSMALL; return ok(ctx.getSource(), "Special Size → XSmall"); }))
+                            .then(literal("small") .executes(ctx -> { DrillConfig.specialSize = DrillConfig.PriceSize.SMALL;  return ok(ctx.getSource(), "Special Size → Small");  }))
+                            .then(literal("medium").executes(ctx -> { DrillConfig.specialSize = DrillConfig.PriceSize.MEDIUM; return ok(ctx.getSource(), "Special Size → Medium"); }))
+                            .then(literal("large") .executes(ctx -> { DrillConfig.specialSize = DrillConfig.PriceSize.LARGE;  return ok(ctx.getSource(), "Special Size → Large");  })))
+                        .then(literal("positionheight")
+                            .then(literal("top")   .executes(ctx -> { DrillConfig.specialPosition = DrillConfig.TimerPosition.TOP;    return ok(ctx.getSource(), "Special Height → Top");    }))
+                            .then(literal("middle").executes(ctx -> { DrillConfig.specialPosition = DrillConfig.TimerPosition.MIDDLE; return ok(ctx.getSource(), "Special Height → Middle"); }))
+                            .then(literal("bottom").executes(ctx -> { DrillConfig.specialPosition = DrillConfig.TimerPosition.BOTTOM; return ok(ctx.getSource(), "Special Height → Bottom"); })))
+                        .then(literal("positionwidth")
+                            .then(literal("left")  .executes(ctx -> { DrillConfig.specialHorizPosition = DrillConfig.HorizPosition.LEFT;   return ok(ctx.getSource(), "Special Width → Left");   }))
+                            .then(literal("middle").executes(ctx -> { DrillConfig.specialHorizPosition = DrillConfig.HorizPosition.MIDDLE; return ok(ctx.getSource(), "Special Width → Middle"); }))
+                            .then(literal("right") .executes(ctx -> { DrillConfig.specialHorizPosition = DrillConfig.HorizPosition.RIGHT;  return ok(ctx.getSource(), "Special Width → Right");  })))
+                        .then(literal("color")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.specialColor = v; return ok(ctx.getSource(), "Special Color → " + getString(ctx,"color")); })))
+                        .then(literal("bold")
+                            .then(literal("on") .executes(ctx -> { DrillConfig.specialBold = true;  return ok(ctx.getSource(), "Special Bold → On");  }))
+                            .then(literal("off").executes(ctx -> { DrillConfig.specialBold = false; return ok(ctx.getSource(), "Special Bold → Off"); })))
+                        .then(literal("background")
+                            .then(literal("on") .executes(ctx -> { DrillConfig.showSpecialBackground = true;  return ok(ctx.getSource(), "Special BG → On");  }))
+                            .then(literal("off").executes(ctx -> { DrillConfig.showSpecialBackground = false; return ok(ctx.getSource(), "Special BG → Off"); })))
+                        .then(literal("backgroundcolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.specialBgColor = v; return ok(ctx.getSource(), "Special BG Color → " + getString(ctx,"color")); })))
+                        .then(literal("outline")
+                            .then(literal("off")   .executes(ctx -> { DrillConfig.specialOutline = DrillConfig.OutlineLevel.OFF;    return ok(ctx.getSource(), "Special Outline → Off");    }))
+                            .then(literal("thin")  .executes(ctx -> { DrillConfig.specialOutline = DrillConfig.OutlineLevel.THIN;   return ok(ctx.getSource(), "Special Outline → Thin");   }))
+                            .then(literal("normal").executes(ctx -> { DrillConfig.specialOutline = DrillConfig.OutlineLevel.NORMAL; return ok(ctx.getSource(), "Special Outline → Normal"); }))
+                            .then(literal("thick") .executes(ctx -> { DrillConfig.specialOutline = DrillConfig.OutlineLevel.THICK;  return ok(ctx.getSource(), "Special Outline → Thick");  })))
+                        .then(literal("outlinecolor")
+                            .then(argument("color", StringArgumentType.word())
+                                .suggests((ctx, b) -> { COLOR_NAMES.keySet().forEach(b::suggest); return b.buildFuture(); })
+                                .executes(ctx -> { Integer v = parseColor(ctx.getSource(), getString(ctx,"color")); if (v==null) return 0; DrillConfig.specialOutlineColor = v; return ok(ctx.getSource(), "Special Outline Color → " + getString(ctx,"color")); })))))
+
+                // ── /infoinslot debug ─────────────────────────────────────────
+                .then(literal("debug")
+                    .then(literal("hotbar")
+                        .executes(ctx -> debugHotbar(ctx.getSource()))))
         );
     }
 
@@ -672,6 +1154,7 @@ public class SlotInfoCommand {
         showBuySellStatus(src);
         showCurrencyStatus(src, "Shards"); showCurrencyStatus(src, "Coins");
         showCurrencyStatus(src, "Rubies"); showCurrencyStatus(src, "Gems");
+        showRainyDayStatus(src);
         showKeysStatus(src); showKeyCostStatus(src); showChanceStatus(src);
         return 1;
     }
@@ -686,6 +1169,18 @@ public class SlotInfoCommand {
             "§7Container: §f" + bool(DrillConfig.showInContainer) +
             " §7Inventory: §f" + bool(DrillConfig.showInInventory) +
             " §7Hotbar: §f" + bool(DrillConfig.showInHotbar)));
+        src.sendFeedback(Component.literal(
+            "§7CloudCoins: §f" + bool(DrillConfig.showCloudCoins) +
+            " §7Scale Level: §f" + bool(DrillConfig.showScaleLevel) +
+            " §7Special: §f" + bool(DrillConfig.showSpecialDisplay)));
+        return 1;
+    }
+
+    private static int showRainyDayStatus(FabricClientCommandSource src) {
+        src.sendFeedback(Component.literal("§e=== RainyDay ==="));
+        showCloudCoinsStatus(src);
+        showScaleLevelStatus(src);
+        showSpecialDisplayStatus(src);
         return 1;
     }
 
@@ -755,6 +1250,36 @@ public class SlotInfoCommand {
         return 1;
     }
 
+    private static int showCloudCoinsStatus(FabricClientCommandSource src) {
+        src.sendFeedback(Component.literal(
+            "§e=== CloudCoins === §7Show: §f" + bool(DrillConfig.showCloudCoins) +
+            " §7H: §f" + cap(DrillConfig.cloudCoinsPosition.name()) +
+            " §7W: §f" + cap(DrillConfig.cloudCoinsHorizPosition.name()) +
+            " §7Size: §f" + cap(DrillConfig.cloudCoinsSize.name()) +
+            " §7Sym: §f"  + cap(DrillConfig.cloudCoinsSymbolSide.name()) +
+            " §7Color: §f" + cname(DrillConfig.cloudCoinsDigitColor) +
+            " §7Bold: §f" + bool(DrillConfig.cloudCoinsBold) +
+            " §7BG: §f" + bool(DrillConfig.showCloudCoinsBackground)));
+        return 1;
+    }
+
+    private static int showScaleLevelStatus(FabricClientCommandSource src) {
+        src.sendFeedback(Component.literal(
+            "§e=== Scale Level === §7Show: §f" + bool(DrillConfig.showScaleLevel) +
+            " §7+Sign: §f" + bool(DrillConfig.scaleLevelShowPlus) +
+            " §7+Color: §f" + cname(DrillConfig.scaleLevelPlusColor) +
+            " §7Abbrev: §f" + bool(DrillConfig.showScaleTypeAbbrev) +
+            " §7H: §f" + cap(DrillConfig.scaleLevelPosition.name()) +
+            " §7W: §f" + cap(DrillConfig.scaleLevelHorizPosition.name()) +
+            " §7Size: §f" + cap(DrillConfig.scaleLevelSize.name()) +
+            " §7Color: §f" + cname(DrillConfig.scaleLevelColor) +
+            " §7MaxColor: §f" + cname(DrillConfig.scaleMaxLevelColor) +
+            " §7Bold: §f" + bool(DrillConfig.scaleLevelBold) +
+            " §7BG: §f" + bool(DrillConfig.showScaleLevelBackground) +
+            " §7Outline: §f" + cap(DrillConfig.scaleLevelOutline.name())));
+        return 1;
+    }
+
     private static int showKeysStatus(FabricClientCommandSource src) {
         src.sendFeedback(Component.literal(
             "§e=== Keys === §7Show: §f" + bool(DrillConfig.showKeyCount) +
@@ -790,6 +1315,19 @@ public class SlotInfoCommand {
             " §7Bold: §f"   + bool(DrillConfig.chanceBold) +
             " §7Frac: §f"   + bool(DrillConfig.chanceFractionMode) +
             " §7BG: §f"     + bool(DrillConfig.showChanceBackground)));
+        return 1;
+    }
+
+    private static int showSpecialDisplayStatus(FabricClientCommandSource src) {
+        src.sendFeedback(Component.literal(
+            "§e=== Special Display === §7Mode: §f" + cap(DrillConfig.specialDisplayMode.name()) +
+            " §7H: §f"    + cap(DrillConfig.specialPosition.name()) +
+            " §7W: §f"    + cap(DrillConfig.specialHorizPosition.name()) +
+            " §7Size: §f" + cap(DrillConfig.specialSize.name()) +
+            " §7Color: §f" + cname(DrillConfig.specialColor) +
+            " §7Bold: §f" + bool(DrillConfig.specialBold) +
+            " §7BG: §f"   + bool(DrillConfig.showSpecialBackground) +
+            " §7Outline: §f" + cap(DrillConfig.specialOutline.name())));
         return 1;
     }
 
@@ -844,6 +1382,56 @@ public class SlotInfoCommand {
     private static int ok(FabricClientCommandSource src, String msg) {
         src.sendFeedback(Component.literal("§a[InfoInSlot] " + msg));
         DrillConfig.save();
+        return 1;
+    }
+
+    private static int debugHotbar(FabricClientCommandSource src) {
+        Minecraft mc = Minecraft.getInstance();
+        src.sendFeedback(Component.literal("§e=== Hotbar Debug ==="));
+        src.sendFeedback(Component.literal(
+            "§7enabled:§f" + bool(DrillConfig.enabled) +
+            " §7hotbar:§f" + bool(DrillConfig.showInHotbar) +
+            " §7timer:§f" + bool(DrillConfig.showTimer) +
+            " §7price:§f" + bool(DrillConfig.showOrderPrice)));
+        src.sendFeedback(Component.literal(
+            "§7scale:§f" + bool(DrillConfig.showScaleLevel) +
+            " §7special:§f" + bool(DrillConfig.showSpecialDisplay) +
+            " §7specialMode:§f" + DrillConfig.specialDisplayMode +
+            " §7chance:§f" + bool(DrillConfig.showChance)));
+
+        if (mc.player == null || mc.level == null) {
+            src.sendFeedback(Component.literal("§cNo player/level available."));
+            return 1;
+        }
+
+        DrillItemParser.clearHotbarMissCache(mc.player);
+
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (stack.isEmpty()) {
+                src.sendFeedback(Component.literal("§7[" + i + "] §8(empty)"));
+                continue;
+            }
+            String name = stack.getHoverName().getString().replaceAll("§.", "").trim();
+
+            ParsedDrillData cached = DrillItemParser.hotbarSlotCache[i];
+            ParsedDrillData live   = DrillItemParser.getData(stack);
+
+            src.sendFeedback(Component.literal(
+                "§7[" + i + "] §f" + name +
+                " §7cache:" + (cached != null ? "§aOK" : "§cNULL") +
+                " §7live:" +  (live   != null ? "§aOK" : "§cNULL")));
+
+            ParsedDrillData d = cached != null ? cached : live;
+            if (d != null) {
+                src.sendFeedback(Component.literal(
+                    "§8  timer:" + d.timer +
+                    " price:" + d.auctionPrice +
+                    " scale:" + d.scaleLevel +
+                    " chance:" + d.chanceFormatted +
+                    " special:" + d.isSpecialItem));
+            }
+        }
         return 1;
     }
 

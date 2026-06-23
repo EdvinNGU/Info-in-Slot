@@ -22,6 +22,12 @@ public class ParsedDrillData {
     public final int    rubiesColor;
     public final String gemsAmount;
     public final int    gemsColor;
+    public final String  cloudCoinsAmount;
+    public final int     cloudCoinsColor;
+    public final String  scaleLevel;       // e.g. "+60" or "+150", null if not a scale item
+    public final boolean scaleIsMaxLevel;  // true when max level or White Scale
+    public final String  scaleType;        // lowercase type key e.g. "dungeoneer", null if unknown
+    public final boolean isSpecialItem;   // true when item name contains "[Special]"
     public final String chanceFormatted; // bare number without %, e.g. "0.01" or "67"
     public final int    chanceRawColor;  // color extracted from the tooltip line
 
@@ -32,6 +38,8 @@ public class ParsedDrillData {
              null, 0xFFFFFF, null, 0xFFFFFF, null, null,
              null, 0xFFFFFF, null, 0xFFFFFF,
              null, 0xFFFFFF, null, 0xFFFFFF,
+             null, 0xFFFFFF,
+             null, false, null, false,
              null, 0xFFFFFF);
     }
 
@@ -45,6 +53,9 @@ public class ParsedDrillData {
                            String coinsAmount, int coinsColor,
                            String rubiesAmount, int rubiesColor,
                            String gemsAmount, int gemsColor,
+                           String cloudCoinsAmount, int cloudCoinsColor,
+                           String scaleLevel, boolean scaleIsMaxLevel, String scaleType,
+                           boolean isSpecialItem,
                            String chanceFormatted, int chanceRawColor) {
         this.days           = days;
         this.hours          = hours;
@@ -67,10 +78,16 @@ public class ParsedDrillData {
         this.coinsColor     = coinsColor;
         this.rubiesAmount   = rubiesAmount;
         this.rubiesColor    = rubiesColor;
-        this.gemsAmount     = gemsAmount;
-        this.gemsColor      = gemsColor;
-        this.chanceFormatted= chanceFormatted;
-        this.chanceRawColor = chanceRawColor;
+        this.gemsAmount       = gemsAmount;
+        this.gemsColor        = gemsColor;
+        this.cloudCoinsAmount = cloudCoinsAmount;
+        this.cloudCoinsColor  = cloudCoinsColor;
+        this.scaleLevel       = scaleLevel;
+        this.scaleIsMaxLevel  = scaleIsMaxLevel;
+        this.scaleType        = scaleType;
+        this.isSpecialItem    = isSpecialItem;
+        this.chanceFormatted  = chanceFormatted;
+        this.chanceRawColor   = chanceRawColor;
         this.timer          = build(days, hours, minutes, seconds);
     }
 

@@ -4,6 +4,9 @@
   "package": "com.drillslotinfo.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "HandledScreenMixin"
+    "HandledScreenMixin",
+    "InventoryScreenMixin",
+    "AbstractContainerScreenAccessor",
+    "GuiMixin"
   ]
 }

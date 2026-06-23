@@ -3,13 +3,11 @@
   "id": "infoinslot",
   "version": "${version}",
   "name": "Info in Slot",
-  "description": "Displays tooltip stats inside item slots. Made for Economy servers like DonutSMP",
+  "description": "Displays Timer Auction/Order Price & Order Count for DonutSMP (Configurable)",
   "authors": ["EdvinNGU"],
   "contributors": ["Map in Slot Mod"],
   "contact": {
-    "homepage": "https://www.youtube.com/@EdvinNGU/live",
-    "sources": "https://github.com/EdvinNGU/Info-in-Slot",
-    "donate": "https://botrix.live/k/edvinngu/tip"
+    "homepage": "https://github.com/EdvinNGU/Info-in-Slot"
   },
   "license": "MIT",
   "icon": "assets/drill-info-in-slot/icon.png",
@@ -25,7 +23,7 @@
   "depends": {
     "fabricloader": ">=0.16.0",
     "fabric-api": "*",
-    "minecraft": "~26.1.2",
+    "minecraft": "~26.1",
     "cloth-config": ">=26.0.0"
   }
 }

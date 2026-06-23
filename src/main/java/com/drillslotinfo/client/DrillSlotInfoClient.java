@@ -8,14 +8,12 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
 import com.mojang.blaze3d.platform.InputConstants;
 import org.lwjgl.glfw.GLFW;
 
@@ -91,32 +89,6 @@ public class DrillSlotInfoClient implements ClientModInitializer {
             }
         });
 
-        // ── HUD hotbar overlay ─────────────────────────────────────────────────
-        HudElementRegistry.addLast(
-            Identifier.fromNamespaceAndPath("infoinslot", "hotbar_overlay"),
-            (graphics, delta) -> {
-                if (!DrillConfig.enabled) return;
-                if (!DrillConfig.showInHotbar) return;
-
-                Minecraft client = Minecraft.getInstance();
-                if (client.player == null || client.screen != null) return;
-
-                Font font = client.font;
-                int sw = client.getWindow().getGuiScaledWidth();
-                int sh = client.getWindow().getGuiScaledHeight();
-
-                int hotbarLeft = sw / 2 - 91;
-                int iconY      = sh - 22 + 3;
-
-                for (int i = 0; i < 9; i++) {
-                    ItemStack stack = client.player.getInventory().getItem(i);
-                    if (stack.isEmpty()) continue;
-                    ParsedDrillData data = DrillItemParser.getData(stack);
-                    if (data == null) continue;
-                    renderOverlay(graphics, font, data, hotbarLeft + i * 20 + 2, iconY);
-                }
-            }
-        );
     }
 
     public static void renderOverlay(GuiGraphicsExtractor context, Font font,
@@ -149,6 +121,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
                 label = (data.days < 0 && data.hours >= 10) ? (data.hours + "h") : data.timer;
                 color = colorForData(data); bold = boldForData(data);
             }
+            _outline = DrillConfig.timerOutline; _outlineCol = DrillConfig.timerOutlineColor;
             renderTextLine(context, font, label, color, bold, scale,
                     DrillConfig.showBackground, DrillConfig.timerPosition,
                     DrillConfig.timerHorizPosition,
@@ -159,6 +132,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
         if (DrillConfig.showOrderPrice && data.auctionPrice != null) {
             String aLabel = DrillConfig.showCurrencySymbol
                     ? data.auctionPrice : stripLeadingSymbol(data.auctionPrice);
+            _outline = DrillConfig.orderPriceOutline; _outlineCol = DrillConfig.orderPriceOutlineColor;
             renderTextLine(context, font, aLabel,
                     DrillConfig.orderPriceColor | 0xFF000000, DrillConfig.orderPriceBold,
                     priceScale(font, DrillConfig.orderPriceSize),
@@ -171,6 +145,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
         if (DrillConfig.showOrderPrice && data.orderPrice != null) {
             String oLabel = DrillConfig.showCurrencySymbol
                     ? data.orderPrice : stripLeadingSymbol(data.orderPrice);
+            _outline = DrillConfig.orderPriceOutline; _outlineCol = DrillConfig.orderPriceOutlineColor;
             renderTextLine(context, font, oLabel,
                     DrillConfig.orderPriceColor | 0xFF000000, DrillConfig.orderPriceBold,
                     priceScale(font, DrillConfig.orderPriceSize),
@@ -184,6 +159,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
             String deliveredLabel = (data.orderFinished && data.deliveredDone != null)
                     ? data.deliveredDone : data.delivered;
             if (deliveredLabel != null) {
+                _outline = DrillConfig.deliveredOutline; _outlineCol = DrillConfig.deliveredOutlineColor;
                 renderTextLine(context, font, deliveredLabel,
                         DrillConfig.deliveredColor | 0xFF000000, DrillConfig.deliveredBold,
                         priceScale(font, DrillConfig.deliveredSize),
@@ -196,6 +172,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
         // ── Buy Price ──────────────────────────────────────────────────────────
         if (DrillConfig.showBuyPrice && data.buyPrice != null) {
             String bLabel = DrillConfig.showCurrencySymbol ? data.buyPrice : stripLeadingSymbol(data.buyPrice);
+            _outline = DrillConfig.buyOutline; _outlineCol = DrillConfig.buyOutlineColor;
             renderTextLine(context, font, bLabel,
                     DrillConfig.buyColor | 0xFF000000, DrillConfig.buyBold,
                     priceScale(font, DrillConfig.buySize),
@@ -207,6 +184,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
         // ── Sell Price ─────────────────────────────────────────────────────────
         if (DrillConfig.showSellPrice && data.sellPrice != null) {
             String sLabel = DrillConfig.showCurrencySymbol ? data.sellPrice : stripLeadingSymbol(data.sellPrice);
+            _outline = DrillConfig.sellOutline; _outlineCol = DrillConfig.sellOutlineColor;
             renderTextLine(context, font, sLabel,
                     DrillConfig.sellColor | 0xFF000000, DrillConfig.sellBold,
                     priceScale(font, DrillConfig.sellSize),
@@ -221,6 +199,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
             int kColor = DrillConfig.keyCountColor != 0
                     ? DrillConfig.keyCountColor | 0xFF000000
                     : data.keyColor | 0xFF000000;
+            _outline = DrillConfig.keyOutline; _outlineCol = DrillConfig.keyOutlineColor;
             renderTextLine(context, font, kLabel,
                     kColor, DrillConfig.keyCountBold,
                     priceScale(font, DrillConfig.keySize),
@@ -231,6 +210,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
 
         // ── Key Cost ──────────────────────────────────────────────────────────
         if (DrillConfig.showKeyCost && data.keyCost != null) {
+            _outline = DrillConfig.keyCostOutline; _outlineCol = DrillConfig.keyCostOutlineColor;
             renderTextLine(context, font, data.keyCost,
                     DrillConfig.keyCostColor | 0xFF000000, DrillConfig.keyCostBold,
                     priceScale(font, DrillConfig.keyCostSize),
@@ -243,6 +223,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
         if (DrillConfig.showShards && data.shardsAmount != null) {
             int digitCol = DrillConfig.shardsDigitColor != 0
                     ? DrillConfig.shardsDigitColor | 0xFF000000 : data.shardsColor | 0xFF000000;
+            _outline = DrillConfig.shardsOutline; _outlineCol = DrillConfig.shardsOutlineColor;
             renderCurrencyLine(context, font, data.shardsAmount, "S",
                     DrillConfig.shardsSymbolSide, digitCol,
                     DrillConfig.shardsSymbolColor | 0xFF000000,
@@ -258,6 +239,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
         if (DrillConfig.showCoins && data.coinsAmount != null && !hasBuySell) {
             int digitCol = DrillConfig.coinsDigitColor != 0
                     ? DrillConfig.coinsDigitColor | 0xFF000000 : data.coinsColor | 0xFF000000;
+            _outline = DrillConfig.coinsOutline; _outlineCol = DrillConfig.coinsOutlineColor;
             renderCurrencyLine(context, font, data.coinsAmount, "C",
                     DrillConfig.coinsSymbolSide, digitCol,
                     DrillConfig.coinsSymbolColor | 0xFF000000,
@@ -272,6 +254,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
         if (DrillConfig.showRubies && data.rubiesAmount != null) {
             int digitCol = DrillConfig.rubiesDigitColor != 0
                     ? DrillConfig.rubiesDigitColor | 0xFF000000 : data.rubiesColor | 0xFF000000;
+            _outline = DrillConfig.rubiesOutline; _outlineCol = DrillConfig.rubiesOutlineColor;
             renderCurrencyLine(context, font, data.rubiesAmount, "R",
                     DrillConfig.rubiesSymbolSide, digitCol,
                     DrillConfig.rubiesSymbolColor | 0xFF000000,
@@ -286,6 +269,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
         if (DrillConfig.showGems && data.gemsAmount != null) {
             int digitCol = DrillConfig.gemsDigitColor != 0
                     ? DrillConfig.gemsDigitColor | 0xFF000000 : data.gemsColor | 0xFF000000;
+            _outline = DrillConfig.gemsOutline; _outlineCol = DrillConfig.gemsOutlineColor;
             renderCurrencyLine(context, font, data.gemsAmount, "G",
                     DrillConfig.gemsSymbolSide, digitCol,
                     DrillConfig.gemsSymbolColor | 0xFF000000,
@@ -296,12 +280,65 @@ public class DrillSlotInfoClient implements ClientModInitializer {
                     sx, sy, DrillConfig.gemsBgColor);
         }
 
+        // ── CloudCoins ────────────────────────────────────────────────────────
+        if (DrillConfig.showCloudCoins && data.cloudCoinsAmount != null) {
+            int digitCol = DrillConfig.cloudCoinsDigitColor != 0
+                    ? DrillConfig.cloudCoinsDigitColor | 0xFF000000 : data.cloudCoinsColor | 0xFF000000;
+            _outline = DrillConfig.cloudCoinsOutline; _outlineCol = DrillConfig.cloudCoinsOutlineColor;
+            renderCurrencyLine(context, font, data.cloudCoinsAmount, "CC",
+                    DrillConfig.cloudCoinsSymbolSide, digitCol,
+                    DrillConfig.cloudCoinsSymbolColor | 0xFF000000,
+                    DrillConfig.cloudCoinsBold,
+                    priceScale(font, DrillConfig.cloudCoinsSize),
+                    DrillConfig.showCloudCoinsBackground, DrillConfig.cloudCoinsPosition,
+                    DrillConfig.cloudCoinsHorizPosition,
+                    sx, sy, DrillConfig.cloudCoinsBgColor);
+        }
+
+        // ── Scale Level (RainyDay) ─────────────────────────────────────────────
+        if (DrillConfig.showScaleLevel && data.scaleLevel != null) {
+            int col     = data.scaleIsMaxLevel
+                    ? DrillConfig.scaleMaxLevelColor | 0xFF000000
+                    : DrillConfig.scaleLevelColor    | 0xFF000000;
+            int plusCol = DrillConfig.scaleLevelPlusColor | 0xFF000000;
+            boolean hasPlusPrefix = DrillConfig.scaleLevelShowPlus && data.scaleLevel.startsWith("+");
+            String digitsPart     = data.scaleLevel.startsWith("+") ? data.scaleLevel.substring(1) : data.scaleLevel;
+            float  slScale        = priceScale(font, DrillConfig.scaleLevelSize);
+            _outline = DrillConfig.scaleLevelOutline; _outlineCol = DrillConfig.scaleLevelOutlineColor;
+            boolean showAbbrev = DrillConfig.showScaleTypeAbbrev && data.scaleType != null && data.scaleType.length() >= 2;
+            if (showAbbrev) {
+                String abbrev    = Character.toString(Character.toUpperCase(data.scaleType.charAt(0))) + data.scaleType.charAt(1);
+                int    abbrevCol = com.drillslotinfo.config.ScaleDatabase.getColor(data.scaleType) | 0xFF000000;
+                if (hasPlusPrefix) {
+                    renderThreePartLine(context, font, abbrev, "+", digitsPart,
+                            abbrevCol, plusCol, col, DrillConfig.scaleLevelBold, slScale,
+                            DrillConfig.showScaleLevelBackground, DrillConfig.scaleLevelPosition,
+                            DrillConfig.scaleLevelHorizPosition, sx, sy, DrillConfig.scaleLevelBgColor);
+                } else {
+                    renderCurrencyLine(context, font, digitsPart, abbrev,
+                            DrillConfig.SymbolSide.LEFT, col, abbrevCol, DrillConfig.scaleLevelBold, slScale,
+                            DrillConfig.showScaleLevelBackground, DrillConfig.scaleLevelPosition,
+                            DrillConfig.scaleLevelHorizPosition, sx, sy, DrillConfig.scaleLevelBgColor);
+                }
+            } else if (hasPlusPrefix) {
+                renderCurrencyLine(context, font, digitsPart, "+",
+                        DrillConfig.SymbolSide.LEFT, col, plusCol, DrillConfig.scaleLevelBold, slScale,
+                        DrillConfig.showScaleLevelBackground, DrillConfig.scaleLevelPosition,
+                        DrillConfig.scaleLevelHorizPosition, sx, sy, DrillConfig.scaleLevelBgColor);
+            } else {
+                renderTextLine(context, font, digitsPart, col, DrillConfig.scaleLevelBold, slScale,
+                        DrillConfig.showScaleLevelBackground, DrillConfig.scaleLevelPosition,
+                        DrillConfig.scaleLevelHorizPosition, sx, sy, false, DrillConfig.scaleLevelBgColor);
+            }
+        }
+
         // ── Chance ────────────────────────────────────────────────────────────
         if (DrillConfig.showChance && data.chanceFormatted != null) {
             int digitCol = DrillConfig.chanceColor != 0
                     ? DrillConfig.chanceColor | 0xFF000000
                     : data.chanceRawColor | 0xFF000000;
             float scale = priceScale(font, DrillConfig.chanceSize);
+            _outline = DrillConfig.chanceOutline; _outlineCol = DrillConfig.chanceOutlineColor;
 
             if (DrillConfig.chanceFractionMode) {
                 String[] frac  = DrillItemParser.computeFraction(data.chanceFormatted);
@@ -326,6 +363,19 @@ public class DrillSlotInfoClient implements ClientModInitializer {
                         DrillConfig.showChanceBackground, DrillConfig.chanceVertPosition,
                         DrillConfig.chanceHorizPosition, sx, sy, false, DrillConfig.chanceBgColor);
             }
+        }
+
+        // ── Special Display ───────────────────────────────────────────────────
+        if (DrillConfig.showSpecialDisplay && DrillConfig.specialDisplayMode != DrillConfig.SpecialDisplayMode.OFF && data.isSpecialItem) {
+            String spLabel = DrillConfig.specialDisplayMode == DrillConfig.SpecialDisplayMode.WORD
+                    ? "Special" : "SP";
+            int spColor = DrillConfig.specialColor | 0xFF000000;
+            _outline = DrillConfig.specialOutline; _outlineCol = DrillConfig.specialOutlineColor;
+            renderTextLine(context, font, spLabel, spColor, DrillConfig.specialBold,
+                    priceScale(font, DrillConfig.specialSize),
+                    DrillConfig.showSpecialBackground, DrillConfig.specialPosition,
+                    DrillConfig.specialHorizPosition,
+                    sx, sy, false, DrillConfig.specialBgColor);
         }
     }
 
@@ -359,6 +409,10 @@ public class DrillSlotInfoClient implements ClientModInitializer {
             case MIDDLE -> (16 - rawW) / 2;
             default     -> 0;
         };
+        float txOff = (horizPos == DrillConfig.HorizPosition.MIDDLE)
+                ? Math.max(0f, 7f - font.width(full) * scale / 2f) : xOff;
+        float tyOff = (vertPos == DrillConfig.TimerPosition.MIDDLE)
+                ? Math.max(0f, 7f - 9f * scale / 2f) : yOff;
 
         if (showBg)
             context.fill(sx + xOff, sy + yOff, sx + xOff + rawW, sy + yOff + bgH,
@@ -366,7 +420,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
 
         var m = context.pose();
         m.pushMatrix();
-        m.translate(sx + xOff + 1f, sy + yOff + 1f);
+        m.translate(sx + txOff + 1f, sy + tyOff + 1f);
         m.scale(scale, scale);
 
         switch (side) {
@@ -413,6 +467,10 @@ public class DrillSlotInfoClient implements ClientModInitializer {
             case MIDDLE -> (16 - rawW) / 2;
             default     -> 0;
         };
+        float txOff = (horizPos == DrillConfig.HorizPosition.MIDDLE)
+                ? Math.max(0f, 7f - totalW * scale / 2f) : xOff;
+        float tyOff = (vertPos == DrillConfig.TimerPosition.MIDDLE)
+                ? Math.max(0f, 7f - 9f * scale / 2f) : yOff;
 
         if (showBg)
             context.fill(sx + xOff, sy + yOff, sx + xOff + rawW, sy + yOff + bgH,
@@ -420,11 +478,50 @@ public class DrillSlotInfoClient implements ClientModInitializer {
 
         var m = context.pose();
         m.pushMatrix();
-        m.translate(sx + xOff + 1f, sy + yOff + 1f);
+        m.translate(sx + txOff + 1f, sy + tyOff + 1f);
         m.scale(scale, scale);
         drawPart(context, font, num,   0,              0, numColor,   bold);
         drawPart(context, font, slash, numW,            0, slashColor, bold);
         drawPart(context, font, den,   numW + slashW,   0, denColor,   bold);
+        m.popMatrix();
+    }
+
+    // ── Three-part render (e.g. abbrev + plus + digits with separate colors) ───
+
+    private static void renderThreePartLine(GuiGraphicsExtractor context, Font font,
+                                            String p1, String p2, String p3,
+                                            int col1, int col2, int col3,
+                                            boolean bold, float scale, boolean showBg,
+                                            DrillConfig.TimerPosition vertPos,
+                                            DrillConfig.HorizPosition horizPos,
+                                            int sx, int sy, int bgColor) {
+        int w1 = font.width(p1), w2 = font.width(p2), w3 = font.width(p3);
+        int bgH  = (int) Math.ceil(9 * scale) + 1;
+        int rawW = (int) Math.ceil((w1 + w2 + w3) * scale) + 2 + (bold ? 2 : 0);
+        int yOff = switch (vertPos) {
+            case MIDDLE -> (16 - bgH) / 2;
+            case BOTTOM -> Math.max(0, 16 - bgH);
+            default     -> 0;
+        };
+        int xOff = switch (horizPos) {
+            case RIGHT  -> 16 - rawW;
+            case MIDDLE -> (16 - rawW) / 2;
+            default     -> 0;
+        };
+        float txOff = (horizPos == DrillConfig.HorizPosition.MIDDLE)
+                ? Math.max(0f, 7f - (w1 + w2 + w3) * scale / 2f) : xOff;
+        float tyOff = (vertPos == DrillConfig.TimerPosition.MIDDLE)
+                ? Math.max(0f, 7f - 9f * scale / 2f) : yOff;
+        if (showBg)
+            context.fill(sx + xOff, sy + yOff, sx + xOff + rawW, sy + yOff + bgH,
+                    (0xBB << 24) | (bgColor & 0xFFFFFF));
+        var m = context.pose();
+        m.pushMatrix();
+        m.translate(sx + txOff + 1f, sy + tyOff + 1f);
+        m.scale(scale, scale);
+        drawPart(context, font, p1, 0,       0, col1, bold);
+        drawPart(context, font, p2, w1,      0, col2, bold);
+        drawPart(context, font, p3, w1 + w2, 0, col3, bold);
         m.popMatrix();
     }
 
@@ -448,6 +545,10 @@ public class DrillSlotInfoClient implements ClientModInitializer {
             case MIDDLE -> (16 - rawW) / 2;
             default     -> 0;
         };
+        float txOff = (horizPos == DrillConfig.HorizPosition.MIDDLE)
+                ? 7f - font.width(label) * scale / 2f : xOff;
+        float tyOff = (vertPos == DrillConfig.TimerPosition.MIDDLE)
+                ? 7f - 9f * scale / 2f : yOff;
 
         if (showBg)
             context.fill(sx + xOff, sy + yOff, sx + xOff + rawW, sy + yOff + bgH,
@@ -455,7 +556,7 @@ public class DrillSlotInfoClient implements ClientModInitializer {
 
         var m = context.pose();
         m.pushMatrix();
-        m.translate(sx + xOff + 1f, sy + yOff + 1f);
+        m.translate(sx + txOff + 1f, sy + tyOff + 1f);
         m.scale(scale, scale);
 
         if (useSeparateColors && label.contains(" ")) {
@@ -484,12 +585,36 @@ public class DrillSlotInfoClient implements ClientModInitializer {
         m.popMatrix();
     }
 
+    // Per-render-call outline state — set before each render block, consumed by drawPart.
+    // Single-threaded render path so no synchronization needed.
+    private static DrillConfig.OutlineLevel _outline    = DrillConfig.OutlineLevel.OFF;
+    private static int                      _outlineCol = 0x000000;
+
     private static void drawPart(GuiGraphicsExtractor context, Font font,
                                  String text, int x, int y, int color, boolean bold) {
-        if (bold)
-            context.text(font, Component.literal(text).withStyle(s -> s.withBold(true)), x, y, color, false);
-        else
-            context.text(font, text, x, y, color, false);
+        if (_outline != DrillConfig.OutlineLevel.OFF) {
+            int[][] off = switch (_outline) {
+                case THIN   -> new int[][]{{-1,0},{1,0},{0,-1},{0,1}};
+                case NORMAL -> new int[][]{{-1,-1},{0,-1},{1,-1},{-1,0},{1,0},{-1,1},{0,1},{1,1}};
+                // 12-point filled 2px stroke — covers the ring at Chebyshev distance 2
+                case THICK  -> new int[][]{{-2,-1},{-1,-2},{0,-2},{1,-2},{2,-1},{-2,0},{2,0},{-2,1},{-1,2},{0,2},{1,2},{2,1}};
+                default     -> new int[0][];
+            };
+            int oc = _outlineCol | 0xFF000000;
+            if (bold) {
+                Component bc = Component.literal(text).withStyle(s -> s.withBold(true));
+                for (int[] o : off) context.text(font, bc, x + o[0], y + o[1], oc, false);
+                context.text(font, bc, x, y, color, false);
+            } else {
+                for (int[] o : off) context.text(font, text, x + o[0], y + o[1], oc, false);
+                context.text(font, text, x, y, color, false);
+            }
+        } else {
+            if (bold)
+                context.text(font, Component.literal(text).withStyle(s -> s.withBold(true)), x, y, color, false);
+            else
+                context.text(font, text, x, y, color, false);
+        }
     }
 
     // ── Shared helpers ────────────────────────────────────────────────────────
@@ -501,11 +626,14 @@ public class DrillSlotInfoClient implements ClientModInitializer {
     }
 
     static float priceScale(Font font, DrillConfig.PriceSize size) {
+        // Caps: 0.38 / 0.48 / 0.60 / 0.75 — each step ~25% larger.
+        // Reference strings are short enough that the cap always wins; the
+        // division just prevents overflow on unusual resource-pack fonts.
         return switch (size) {
-            case LARGE  -> Math.min(0.80f, 16f / Math.max(1f, font.width("1234")));
-            case MEDIUM -> Math.min(0.70f, 15f / Math.max(1f, font.width("12345")));
-            case SMALL  -> Math.min(0.60f, 15f / Math.max(1f, font.width("$99.99M")));
-            case XSMALL -> Math.min(0.50f, 14f / Math.max(1f, font.width("$99.99M")));
+            case LARGE  -> Math.min(0.75f, 15f / Math.max(1f, font.width("123")));
+            case MEDIUM -> Math.min(0.60f, 15f / Math.max(1f, font.width("1234")));
+            case SMALL  -> Math.min(0.48f, 15f / Math.max(1f, font.width("12345")));
+            case XSMALL -> Math.min(0.38f, 15f / Math.max(1f, font.width("$99.99M")));
         };
     }
 

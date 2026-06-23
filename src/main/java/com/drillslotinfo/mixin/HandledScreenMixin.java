@@ -28,21 +28,33 @@ public abstract class HandledScreenMixin {
         if (!DrillConfig.enabled) return;
 
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
-        boolean isInventory = self instanceof InventoryScreen;
+        if (self instanceof InventoryScreen) return; // handled by InventoryScreenMixin
 
-        if (isInventory ? !DrillConfig.showInInventory : !DrillConfig.showInContainer) return;
+        Minecraft mc = Minecraft.getInstance();
+        Font font = mc.font;
 
-        Font font = Minecraft.getInstance().font;
+        // Pre-clear MISS_CACHE for hotbar items so the loop below can parse them
+        if (DrillConfig.showInHotbar && mc.player != null) {
+            DrillItemParser.clearHotbarMissCache(mc.player);
+        }
 
         for (Slot slot : self.getMenu().slots) {
             ItemStack stack = slot.getItem();
             if (stack.isEmpty()) continue;
 
             ParsedDrillData data = DrillItemParser.getData(stack);
-            if (data == null) continue;
 
-            DrillSlotInfoClient.renderOverlay(context, font, data,
-                    this.leftPos + slot.x, this.topPos + slot.y);
+            if (DrillConfig.showInContainer && data != null) {
+                DrillSlotInfoClient.renderOverlay(context, font, data,
+                        this.leftPos + slot.x, this.topPos + slot.y);
+            }
+
+            // Populate hotbar cache directly from this slot loop (RainyDay fires here)
+            if (DrillConfig.showInHotbar && mc.player != null
+                    && slot.container == mc.player.getInventory()
+                    && slot.getContainerSlot() >= 0 && slot.getContainerSlot() < 9) {
+                DrillItemParser.hotbarSlotCache[slot.getContainerSlot()] = data;
+            }
         }
     }
 }
